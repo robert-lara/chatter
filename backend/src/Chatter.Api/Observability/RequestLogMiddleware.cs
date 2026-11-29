@@ -51,7 +51,7 @@ public sealed class RequestLogMiddleware
 
     private static string SafePath(PathString path)
     {
-        var text = path.Value ?? string.Empty;
+        var text = (path.Value ?? string.Empty).Replace('\r', '_').Replace('\n', '_');
 
         if (text.StartsWith(InvitationPathPrefix, StringComparison.OrdinalIgnoreCase))
         {
