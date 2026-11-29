@@ -11,7 +11,7 @@ namespace Chatter.Infrastructure.Identity;
 
 internal static class IdentityRegistration
 {
-    private const int MinimumPasswordLength = 10;
+    private const int MinimumPasswordLength = 12;
     private const int MaximumFailedAttempts = 5;
     private const string CookieName = "chatter.session";
     private const string AuthenticationMethodsClaim = "amr";

@@ -5,7 +5,7 @@ import { Router } from '@angular/router';
 import { AuthService } from '../../../common/services/auth.service';
 import { readApiError } from '../../../common/utils/read-api-error.util';
 
-const MINIMUM_PASSWORD_LENGTH = 10;
+const MINIMUM_PASSWORD_LENGTH = 12;
 
 @Component({
   selector: 'app-accept-invitation-page',
