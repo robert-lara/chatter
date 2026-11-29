@@ -1,0 +1,45 @@
+# Runs Chatter, its database and an HTTPS front door (Caddy). See README.md.
+services:
+  sql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${SQL_PASSWORD:?Set SQL_PASSWORD in .env}
+    volumes:
+      - sql-data:/var/opt/mssql
+    healthcheck:
+      test: /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$$MSSQL_SA_PASSWORD" -Q "SELECT 1" || exit 1
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
+
+  app:
+    image: ghcr.io/robert-lara/chatter:latest
+    build: .
+    restart: unless-stopped
+    depends_on:
+      sql:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      ConnectionStrings__Chatter: "Server=sql;Database=Chatter;User Id=sa;Password=${SQL_PASSWORD};TrustServerCertificate=True"
+      App__PublicUrl: https://${DOMAIN:?Set DOMAIN in .env}
+      Security__TrustForwardedHeaders: "true"
+    volumes:
+      - keys:/keys
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [app]
+    ports: ["80:80", "443:443"]
+    command: caddy reverse-proxy --from ${DOMAIN} --to app:8080
+    volumes:
+      - caddy-data:/data
+
+volumes:
+  sql-data:
+  keys:
+  caddy-data:

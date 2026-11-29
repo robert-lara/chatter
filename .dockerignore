@@ -1,0 +1,8 @@
+**/bin
+**/obj
+**/node_modules
+frontend/dist
+frontend/test-results
+frontend/e2e/.api.log
+.git
+.env

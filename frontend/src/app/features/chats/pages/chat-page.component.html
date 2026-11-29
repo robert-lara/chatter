@@ -1,0 +1,65 @@
+<main class="page chat">
+  <a class="back-link" routerLink="/chats">&larr; All chats</a>
+
+  @if (errorMessage()) {
+    <p class="notice error" role="alert">
+      {{ errorMessage() }}
+      @if (chat() === null && !isLoading()) {
+        <button type="button" (click)="load()">Try again</button>
+      }
+    </p>
+  }
+
+  @if (isLoading()) {
+    <p class="empty" role="status">Loading the chat...</p>
+  }
+
+  @if (chat(); as currentChat) {
+    <div class="page-header">
+      <h1>{{ currentChat.title }}</h1>
+      <a class="button" [routerLink]="['/chats', chatId(), 'flow']">Edit flow</a>
+    </div>
+
+    <label class="remember">
+      <input
+        type="checkbox"
+        [checked]="currentChat.useHistory"
+        (change)="toggleHistory($any($event.target).checked)"
+      />
+      Remember earlier messages (the AI sees the last 10)
+    </label>
+
+    <div class="thread" role="log" aria-live="polite" aria-label="Conversation" #thread>
+      @if (currentChat.messages.length === 0) {
+        <p class="empty">No messages yet. Say something below.</p>
+      } @else {
+        @for (message of currentChat.messages; track message.id) {
+          <div class="message" [class.user]="message.role === 'User'">
+            <span class="sr-only">{{ message.role === 'User' ? 'You said:' : 'The AI said:' }}</span>
+            <div class="bubble">{{ message.content }}</div>
+          </div>
+        }
+      }
+
+      @if (isSending()) {
+        <div class="message" role="status">
+          <div class="bubble typing">Thinking&hellip;</div>
+        </div>
+      }
+    </div>
+
+    <form class="composer" [formGroup]="form" (ngSubmit)="send()">
+      <label class="sr-only" for="message">Your message</label>
+      <textarea
+        id="message"
+        formControlName="content"
+        rows="2"
+        placeholder="Type a message (Enter to send, Shift+Enter for a new line)"
+        (keydown.enter)="sendOnEnter($any($event))"
+      ></textarea>
+      <button type="submit" [disabled]="form.invalid || isSending()">
+        {{ isSending() ? 'Sending...' : 'Send' }}
+      </button>
+    </form>
+  }
+</main>

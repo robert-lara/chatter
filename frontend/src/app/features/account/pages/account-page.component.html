@@ -1,0 +1,65 @@
+<main class="page">
+  <div class="page-header">
+    <div>
+      <h1>Your account</h1>
+      <p class="subtle">{{ authService.user()?.email }}</p>
+    </div>
+  </div>
+
+  @if (authService.requiresTwoFactorSetup()) {
+    <p class="notice error" role="alert">Your administrator requires two-factor sign-in. Turn it on below to continue.</p>
+  }
+  @if (errorMessage()) {
+    <p class="notice error" role="alert">{{ errorMessage() }}</p>
+  }
+
+  <section class="card panel">
+    <h2>Two-factor sign-in</h2>
+
+    @if (recoveryCodes().length > 0) {
+      <p>Two-factor sign-in is on. Save these recovery codes somewhere safe. Each one works once if you lose your phone. You will not see them again.</p>
+      <ul class="codes">
+        @for (code of recoveryCodes(); track code) {
+          <li>{{ code }}</li>
+        }
+      </ul>
+      <button type="button" (click)="finishSetup()">I have saved them</button>
+    } @else if (setup(); as currentSetup) {
+      <ol class="steps">
+        <li>Open an authenticator app (such as Google Authenticator, Microsoft Authenticator or 1Password).</li>
+        <li>Scan this picture, or type the key in by hand.</li>
+      </ol>
+      <img class="qr" [src]="qrImage()" alt="QR code for your authenticator app" />
+      <p class="key">{{ currentSetup.sharedKey }}</p>
+      <form class="code-form" [formGroup]="codeForm" (ngSubmit)="enable()">
+        <label for="code">Then enter the 6-digit code the app shows</label>
+        <div class="row">
+          <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" formControlName="code" />
+          <button type="submit" [disabled]="codeForm.invalid || isBusy()">Turn on</button>
+          <button type="button" class="secondary" (click)="cancelSetup()">Cancel</button>
+        </div>
+      </form>
+    } @else if (status(); as currentStatus) {
+      @if (currentStatus.isEnabled) {
+        <p>Two-factor sign-in is <strong>on</strong>. You have {{ currentStatus.recoveryCodesLeft }} recovery codes left.</p>
+        @if (currentStatus.isRequired) {
+          <p class="subtle">Your administrator requires it, so it cannot be turned off.</p>
+        } @else if (isTurningOff()) {
+          <form class="code-form" [formGroup]="passwordForm" (ngSubmit)="disable()">
+            <label for="password">Enter your password to turn it off</label>
+            <div class="row">
+              <input id="password" type="password" autocomplete="current-password" formControlName="password" />
+              <button type="submit" class="danger" [disabled]="passwordForm.invalid || isBusy()">Turn off</button>
+              <button type="button" class="secondary" (click)="isTurningOff.set(false)">Cancel</button>
+            </div>
+          </form>
+        } @else {
+          <button type="button" class="secondary" (click)="isTurningOff.set(true)">Turn off</button>
+        }
+      } @else {
+        <p>Add a second step to signing in, using an authenticator app on your phone.</p>
+        <button type="button" [disabled]="isBusy()" (click)="beginSetup()">Set up two-factor sign-in</button>
+      }
+    }
+  </section>
+</main>

@@ -1,0 +1,230 @@
+<div class="shell">
+  <header class="topbar">
+    <ng-content select="[leading]" />
+    <span class="title">Flow</span>
+    <span class="spacer"></span>
+    @if (isDirty()) {
+      <span class="unsaved">Unsaved changes</span>
+    }
+    <button
+      type="button"
+      class="danger"
+      [disabled]="selectedNodeIds().length === 0 && selectedEdgeIds().length === 0"
+      (click)="removeSelection()"
+      title="Select a step or a line on the canvas first"
+    >
+      Delete selected
+    </button>
+    <button type="button" class="primary" [disabled]="isSaving() || !isDirty()" (click)="save()">
+      {{ isSaving() ? 'Saving...' : 'Save flow' }}
+    </button>
+  </header>
+
+  <div class="stage">
+    <f-flow
+      fDraggable
+      (fCreateConnection)="connect($event)"
+      (fSelectionChange)="select($event)"
+      (fDeleteSelected)="deleteSelected($event)"
+    >
+      <f-canvas
+        fZoom
+        [fZoomMinimum]="0.15"
+        [fZoomMaximum]="2.5"
+        [fZoomStep]="0.08"
+        [fWheelTrigger]="zoomOnWheel"
+        (fCanvasChange)="updateZoomLabel()"
+      >
+        <f-connection-for-create></f-connection-for-create>
+        <ng-container ngProjectAs="[fConnections]">
+          @for (edge of flow().edges; track edge.id) {
+            <f-connection
+              [fConnectionId]="edge.id"
+              [fSourceId]="sourceConnectorId(edge.sourceNodeId, edge.answer)"
+              [fTargetId]="targetConnectorId(edge.targetNodeId)"
+            ></f-connection>
+          }
+        </ng-container>
+
+        <ng-container ngProjectAs="[fNodes]">
+          @for (node of flow().nodes; track node.id) {
+            <div
+              fNode
+              class="node"
+              [attr.data-kind]="node.kind"
+              [fNodeId]="node.id"
+              [fNodePosition]="{ x: node.x, y: node.y }"
+              (fNodePositionChange)="move(node.id, $event)"
+            >
+              @if (node.kind !== 'Input') {
+                <div
+                  fConnector
+                  fConnectorType="target"
+                  class="connector in"
+                  title="Connect the previous step here"
+                  [fConnectorMultiple]="true"
+                  [fConnectorId]="targetConnectorId(node.id)"
+                ></div>
+              }
+
+              <div fDragHandle class="node-header">
+                <div class="heading">
+                  @switch (node.kind) {
+                    @case ('Input') {
+                      <span class="name">Input</span>
+                      <span class="hint">Your message starts here</span>
+                    }
+                    @case ('Output') {
+                      <span class="name">Output</span>
+                      <span class="hint">This becomes the reply</span>
+                    }
+                    @case ('AddPrompt') {
+                      <span class="name">Add text</span>
+                      <span class="hint">Puts this text in front of the message</span>
+                    }
+                    @case ('RunPrompt') {
+                      <span class="name">Ask the AI</span>
+                      <span class="hint">Claude answers the message using these instructions</span>
+                    }
+                    @case ('Condition') {
+                      <span class="name">Branch</span>
+                      <span class="hint">Picks one path for the message</span>
+                    }
+                  }
+                </div>
+                @if (isEditableKind(node.kind)) {
+                  <button type="button" class="remove" (click)="removeNode(node.id)" aria-label="Remove step" title="Remove this step">
+                    &times;
+                  </button>
+                }
+              </div>
+
+              @if (isEditableKind(node.kind)) {
+                <textarea
+                  class="node-text"
+                  rows="3"
+                  [attr.aria-label]="textLabel(node.kind)"
+                  [placeholder]="
+                    node.kind === 'Condition'
+                      ? 'What should be decided? e.g. Is the customer happy or upset?'
+                      : node.kind === 'RunPrompt'
+                        ? 'Instructions, e.g. Answer in one short sentence'
+                        : 'Text to add, e.g. Translate to French:'
+                  "
+                  [value]="node.promptText"
+                  (input)="edit(node.id, $any($event.target).value)"
+                ></textarea>
+              }
+
+              @if (node.kind === 'Condition') {
+                <label class="evaluator">
+                  Decided by
+                  <select
+                    aria-label="Evaluator"
+                    [value]="node.evaluator"
+                    (change)="chooseEvaluator(node.id, $any($event.target).value)"
+                  >
+                    <option value="Anthropic" [selected]="node.evaluator === 'Anthropic'">Claude (Anthropic)</option>
+                    <option value="Jev" [selected]="node.evaluator === 'Jev'">Jev</option>
+                  </select>
+                </label>
+                <div class="answers-label">Possible answers (connect each to a step)</div>
+                <ul class="answers">
+                  @for (answer of node.answers; track $index) {
+                    <li class="answer-row">
+                      <input
+                        class="answer-input"
+                        aria-label="Answer"
+                        [value]="answer"
+                        (input)="renameAnswerOf(node.id, $index, $any($event.target).value)"
+                      />
+                      <button type="button" class="remove" aria-label="Remove answer" title="Remove this answer" (click)="removeAnswerOf(node.id, $index)">
+                        &times;
+                      </button>
+                      <div
+                        fConnector
+                        fConnectorType="source"
+                        class="connector answer-out"
+                        title="Connect this answer to the next step"
+                        [fConnectorId]="sourceConnectorId(node.id, answer)"
+                      ></div>
+                    </li>
+                  }
+                </ul>
+                <button type="button" class="add-answer" (click)="addAnswerTo(node.id)">+ Add answer</button>
+              }
+
+              @if (node.kind !== 'Output' && node.kind !== 'Condition') {
+                <div
+                  fConnector
+                  fConnectorType="source"
+                  class="connector out"
+                  title="Connect this step to the next one"
+                  [fConnectorId]="sourceConnectorId(node.id)"
+                ></div>
+              }
+            </div>
+          }
+        </ng-container>
+      </f-canvas>
+    </f-flow>
+
+    <aside class="palette card">
+      <div class="palette-title">Add a step</div>
+      <button type="button" class="add" data-kind="AddPrompt" (click)="add('AddPrompt')">
+        <strong>+ Add text</strong>
+        <small>Put your text in front of the message</small>
+      </button>
+      <button type="button" class="add" data-kind="RunPrompt" (click)="add('RunPrompt')">
+        <strong>+ Ask the AI</strong>
+        <small>Send the message to Claude with your instructions</small>
+      </button>
+      <button type="button" class="add" data-kind="Condition" (click)="add('Condition')">
+        <strong>+ Branch</strong>
+        <small>Choose a path based on the message</small>
+      </button>
+
+      @if (isHelpOpen()) {
+        <div class="help">
+          <div class="help-title">
+            How it works
+            <button type="button" class="close" aria-label="Hide help" (click)="isHelpOpen.set(false)">&times;</button>
+          </div>
+          <ol>
+            <li>Add steps with the buttons above.</li>
+            <li>Click a step's bottom dot, then the next step's top dot to connect them.</li>
+            <li>Scroll to zoom, drag the background to move around.</li>
+            <li>Save. Messages follow the flow from Input to Output.</li>
+          </ol>
+        </div>
+      } @else {
+        <button type="button" class="help-toggle" (click)="isHelpOpen.set(true)">Show help</button>
+      }
+    </aside>
+
+    <div class="notices">
+      @if (statusMessage()) {
+        <p class="notice success" role="status">{{ statusMessage() }}</p>
+      }
+      @if (problems().length > 0) {
+        <div class="notice error" role="alert">
+          <strong>The flow can't be saved yet:</strong>
+          <ul class="problems">
+            @for (problem of problems(); track problem) {
+              <li>{{ problem }}</li>
+            }
+          </ul>
+        </div>
+      }
+    </div>
+
+    <div class="zoom-bar card">
+      <button type="button" (click)="zoomOut()" aria-label="Zoom out" title="Zoom out">&minus;</button>
+      <button type="button" class="percent" (click)="resetZoom()" title="Reset to 100%">{{ zoomPercent() }}%</button>
+      <button type="button" (click)="zoomIn()" aria-label="Zoom in" title="Zoom in">+</button>
+      <span class="divider"></span>
+      <button type="button" (click)="fitToScreen()" title="Fit the whole flow on screen">Fit</button>
+      <button type="button" (click)="arrange()" title="Tidy the steps into rows">Auto-arrange</button>
+    </div>
+  </div>
+</div>

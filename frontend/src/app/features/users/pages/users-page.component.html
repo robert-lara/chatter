@@ -1,0 +1,58 @@
+<main class="page">
+  <div class="page-header">
+    <div>
+      <h1>Users</h1>
+      <p class="subtle">Invite people, change their role, or turn off their access.</p>
+    </div>
+  </div>
+
+  <form class="card invite" [formGroup]="form" (ngSubmit)="invite()">
+    <label for="email">Invite someone</label>
+    <div class="row">
+      <input id="email" type="email" formControlName="email" placeholder="name@example.com" />
+      <select aria-label="Role" formControlName="role">
+        <option value="Member">Member</option>
+        <option value="Admin">Admin</option>
+      </select>
+      <button type="submit" [disabled]="form.invalid || isInviting()">Create invitation</button>
+    </div>
+    @if (inviteLink()) {
+      <p class="link">
+        We emailed them the invitation. You can also send this link yourself (valid for 7 days):
+        <code>{{ inviteLink() }}</code>
+      </p>
+    }
+  </form>
+
+  @if (errorMessage()) {
+    <p class="notice error" role="alert">{{ errorMessage() }}</p>
+  }
+
+  @if (isLoading()) {
+    <p class="subtle" role="status">Loading users...</p>
+  }
+
+  <ul class="list">
+    @for (user of users(); track user.id) {
+      <li class="card item" [class.off]="!user.isActive">
+        <div class="who">
+          <span class="email">{{ user.email }}</span>
+          @if (!user.isActive) {
+            <span class="tag">Deactivated</span>
+          }
+        </div>
+        <select
+          aria-label="Role"
+          [value]="user.role"
+          (change)="changeRole(user, $any($event.target).value)"
+        >
+          <option value="Member" [selected]="user.role === 'Member'">Member</option>
+          <option value="Admin" [selected]="user.role === 'Admin'">Admin</option>
+        </select>
+        <button type="button" [class.danger]="user.isActive" (click)="toggleActive(user)">
+          {{ user.isActive ? 'Deactivate' : 'Reactivate' }}
+        </button>
+      </li>
+    }
+  </ul>
+</main>

@@ -1,0 +1,60 @@
+<main class="page">
+  <div class="page-header">
+    <div>
+      <h1>Chats</h1>
+      <p class="subtle">Each chat has its own flow of prompts.</p>
+    </div>
+  </div>
+
+  <form class="card create" [formGroup]="form" (ngSubmit)="createChat()">
+    <label for="title">New chat</label>
+    <div class="row">
+      <input id="title" type="text" formControlName="title" placeholder="Give your chat a name" />
+      <button type="submit" [disabled]="isCreating()">Create</button>
+    </div>
+    @if (form.controls.title.touched && form.controls.title.invalid) {
+      <p class="error" role="alert">A title is required (200 characters at most).</p>
+    }
+  </form>
+
+  @if (errorMessage()) {
+    <p class="notice error" role="alert">
+      {{ errorMessage() }}
+      @if (!isLoading() && chats().length === 0) {
+        <button type="button" class="retry" (click)="load()">Try again</button>
+      }
+    </p>
+  }
+
+  @if (isLoading()) {
+    <p class="empty" role="status">Loading your chats...</p>
+  } @else if (chats().length === 0 && !errorMessage()) {
+    <div class="empty">No chats yet. Create your first one above.</div>
+  } @else {
+    <ul class="list">
+      @for (chat of chats(); track chat.id) {
+        <li class="card item">
+          @if (editingId() === chat.id) {
+            <form class="rename" [formGroup]="renameForm" (ngSubmit)="saveRename(chat)" (keydown.escape)="cancelRename()">
+              <label class="sr-only" [attr.for]="'rename-' + chat.id">New name for {{ chat.title }}</label>
+              <input [id]="'rename-' + chat.id" type="text" formControlName="title" autofocus />
+              <button type="submit" [disabled]="renameForm.invalid">Save</button>
+              <button type="button" (click)="cancelRename()">Cancel</button>
+            </form>
+          } @else {
+            <a class="open" [routerLink]="['/chats', chat.id]">
+              <span class="title">{{ chat.title }}</span>
+              <span class="date">{{ chat.createdAtUtc | date: 'MMM d, y, h:mm a' }}</span>
+            </a>
+            <span class="actions">
+              <button type="button" (click)="startRename(chat)" [attr.aria-label]="'Rename ' + chat.title">Rename</button>
+              <button type="button" class="danger" (click)="remove(chat)" [attr.aria-label]="'Delete ' + chat.title">
+                Delete
+              </button>
+            </span>
+          }
+        </li>
+      }
+    </ul>
+  }
+</main>

@@ -1,0 +1,9 @@
+bin/
+obj/
+*.db
+keys/
+*.db-shm
+*.db-wal
+
+# built frontend served by the API
+src/Chatter.Api/wwwroot/
