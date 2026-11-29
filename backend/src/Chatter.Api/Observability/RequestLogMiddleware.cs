@@ -53,6 +53,11 @@ public sealed class RequestLogMiddleware
     {
         var text = path.Value ?? string.Empty;
 
-        return text.StartsWith(InvitationPathPrefix, StringComparison.OrdinalIgnoreCase) ? Redacted : text;
+        if (text.StartsWith(InvitationPathPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return Redacted;
+        }
+
+        return string.Concat(text.Select(character => char.IsControl(character) ? '_' : character));
     }
 }

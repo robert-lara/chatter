@@ -40,4 +40,14 @@ public sealed class LoggingSecretsTests : IDisposable
             Assert.DoesNotContain(secret, logs);
         }
     }
+
+    [Fact]
+    public async Task Logs_PathWithEncodedLineBreak_StaysOnOneLine()
+    {
+        await _factory.CreateApiClient().GetAsync("/api/nothing%0AFORGED-LOG-ENTRY");
+
+        var entry = Assert.Single(_factory.Logs.Lines, line => line.Contains("FORGED-LOG-ENTRY"));
+        Assert.DoesNotContain("\n", entry);
+        Assert.Contains("/api/nothing_FORGED-LOG-ENTRY", entry);
+    }
 }
