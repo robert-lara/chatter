@@ -1,0 +1,17 @@
+# A local SQL Server for development and for the backend and browser tests.
+#   docker compose -f docker-compose.dev.yml up -d
+# Then use the connection string:
+#   Server=localhost,1433;User Id=sa;Password=<SQL_PASSWORD>;TrustServerCertificate=True
+services:
+  sql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    ports:
+      - "127.0.0.1:1433:1433"
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${SQL_PASSWORD:?Set SQL_PASSWORD in .env}
+    volumes:
+      - dev-sql-data:/var/opt/mssql
+
+volumes:
+  dev-sql-data:

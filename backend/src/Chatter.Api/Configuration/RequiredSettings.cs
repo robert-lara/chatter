@@ -21,7 +21,7 @@ public static class RequiredSettings
         {
             throw new InvalidOperationException(
                 "Chatter cannot start because of its settings:\n  " + string.Join("\n  ", problems) +
-                "\nSet them as environment variables. See .env.example for the full list.");
+                "\nSet them as environment variables. See the Configuration table in the README for the full list.");
         }
     }
 

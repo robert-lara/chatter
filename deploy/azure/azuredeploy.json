@@ -1,0 +1,114 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "appName": {
+      "type": "string",
+      "defaultValue": "chatter",
+      "minLength": 2,
+      "maxLength": 32,
+      "metadata": { "description": "Name of the app. Lowercase letters, numbers and hyphens only." }
+    },
+    "databaseConnectionString": {
+      "type": "securestring",
+      "metadata": { "description": "Connection string of your existing SQL Server or Azure SQL database." }
+    },
+    "anthropicApiKey": {
+      "type": "securestring",
+      "metadata": { "description": "Your Anthropic API key." }
+    },
+    "sendGridApiKey": {
+      "type": "securestring",
+      "metadata": { "description": "Your SendGrid API key." }
+    },
+    "sendGridFromEmail": {
+      "type": "string",
+      "metadata": { "description": "The sender address you verified in SendGrid." }
+    },
+    "adminEmail": {
+      "type": "string",
+      "metadata": { "description": "Your email address. You receive the invitation to become the administrator." }
+    }
+  },
+  "variables": {
+    "environmentName": "[format('{0}-env', parameters('appName'))]",
+    "image": "ghcr.io/robert-lara/chatter:latest",
+    "containerPort": 8080
+  },
+  "resources": [
+    {
+      "type": "Microsoft.App/managedEnvironments",
+      "apiVersion": "2024-03-01",
+      "name": "[variables('environmentName')]",
+      "location": "[resourceGroup().location]",
+      "properties": {}
+    },
+    {
+      "type": "Microsoft.App/containerApps",
+      "apiVersion": "2024-03-01",
+      "name": "[parameters('appName')]",
+      "location": "[resourceGroup().location]",
+      "dependsOn": [
+        "[resourceId('Microsoft.App/managedEnvironments', variables('environmentName'))]"
+      ],
+      "properties": {
+        "managedEnvironmentId": "[resourceId('Microsoft.App/managedEnvironments', variables('environmentName'))]",
+        "configuration": {
+          "ingress": {
+            "external": true,
+            "targetPort": "[variables('containerPort')]",
+            "transport": "auto",
+            "allowInsecure": false
+          },
+          "secrets": [
+            { "name": "database-connection-string", "value": "[parameters('databaseConnectionString')]" },
+            { "name": "anthropic-api-key", "value": "[parameters('anthropicApiKey')]" },
+            { "name": "sendgrid-api-key", "value": "[parameters('sendGridApiKey')]" }
+          ]
+        },
+        "template": {
+          "containers": [
+            {
+              "name": "chatter",
+              "image": "[variables('image')]",
+              "resources": { "cpu": "[json('0.5')]", "memory": "1Gi" },
+              "env": [
+                { "name": "ConnectionStrings__Chatter", "secretRef": "database-connection-string" },
+                { "name": "Anthropic__ApiKey", "secretRef": "anthropic-api-key" },
+                { "name": "SendGrid__ApiKey", "secretRef": "sendgrid-api-key" },
+                { "name": "SendGrid__FromEmail", "value": "[parameters('sendGridFromEmail')]" },
+                { "name": "App__AdminEmail", "value": "[parameters('adminEmail')]" },
+                {
+                  "name": "App__PublicUrl",
+                  "value": "[format('https://{0}.{1}', parameters('appName'), reference(resourceId('Microsoft.App/managedEnvironments', variables('environmentName')), '2024-03-01').defaultDomain)]"
+                },
+                { "name": "Security__TrustForwardedHeaders", "value": "true" }
+              ],
+              "probes": [
+                {
+                  "type": "Startup",
+                  "httpGet": { "path": "/api/health/live", "port": "[variables('containerPort')]" },
+                  "initialDelaySeconds": 5,
+                  "periodSeconds": 15,
+                  "failureThreshold": 10
+                },
+                {
+                  "type": "Liveness",
+                  "httpGet": { "path": "/api/health/live", "port": "[variables('containerPort')]" },
+                  "periodSeconds": 30
+                }
+              ]
+            }
+          ],
+          "scale": { "minReplicas": 1, "maxReplicas": 1 }
+        }
+      }
+    }
+  ],
+  "outputs": {
+    "appUrl": {
+      "type": "string",
+      "value": "[format('https://{0}', reference(resourceId('Microsoft.App/containerApps', parameters('appName')), '2024-03-01').configuration.ingress.fqdn)]"
+    }
+  }
+}

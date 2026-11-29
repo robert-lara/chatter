@@ -1,11 +1,51 @@
-# Runs Chatter, its database and an HTTPS front door (Caddy). See README.md.
+# Runs Chatter, an HTTPS front door (Caddy) and, by default, its own database. See README.md.
 services:
+  chatter:
+    image: ghcr.io/robert-lara/chatter:latest
+    restart: unless-stopped
+    expose:
+      - "8080"
+    depends_on:
+      sql:
+        condition: service_healthy
+        required: false
+    environment:
+      ConnectionStrings__Chatter: ${DATABASE_CONNECTION_STRING:-Server=sql;Database=Chatter;User Id=sa;Password=${SQL_PASSWORD:-};TrustServerCertificate=True}
+      App__PublicUrl: https://${DOMAIN:-localhost}
+      App__AdminEmail: ${ADMIN_EMAIL:?Set ADMIN_EMAIL in .env}
+      Anthropic__ApiKey: ${ANTHROPIC_API_KEY:?Set ANTHROPIC_API_KEY in .env}
+      SendGrid__ApiKey: ${SENDGRID_API_KEY:?Set SENDGRID_API_KEY in .env}
+      SendGrid__FromEmail: ${SENDGRID_FROM_EMAIL:?Set SENDGRID_FROM_EMAIL in .env}
+      Jev__ApiKey: ${JEV_API_KEY:-}
+      Security__RequireTwoFactor: ${REQUIRE_TWO_FACTOR:-false}
+      Security__TrustForwardedHeaders: "true"
+      AllowedHosts: ${DOMAIN:-localhost};localhost
+    volumes:
+      - keys:/keys
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - chatter
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+
+  # Only started while COMPOSE_PROFILES=bundled-db is set in .env (the default).
+  # Remove that line and set DATABASE_CONNECTION_STRING to use your own SQL Server or Azure SQL instead.
   sql:
+    profiles: ["bundled-db"]
     image: mcr.microsoft.com/mssql/server:2022-latest
     restart: unless-stopped
     environment:
       ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: ${SQL_PASSWORD:?Set SQL_PASSWORD in .env}
+      MSSQL_SA_PASSWORD: ${SQL_PASSWORD:-}
     volumes:
       - sql-data:/var/opt/mssql
     healthcheck:
@@ -15,31 +55,7 @@ services:
       retries: 30
       start_period: 15s
 
-  app:
-    image: ghcr.io/robert-lara/chatter:latest
-    build: .
-    restart: unless-stopped
-    depends_on:
-      sql:
-        condition: service_healthy
-    env_file: .env
-    environment:
-      ConnectionStrings__Chatter: "Server=sql;Database=Chatter;User Id=sa;Password=${SQL_PASSWORD};TrustServerCertificate=True"
-      App__PublicUrl: https://${DOMAIN:?Set DOMAIN in .env}
-      Security__TrustForwardedHeaders: "true"
-    volumes:
-      - keys:/keys
-
-  caddy:
-    image: caddy:2
-    restart: unless-stopped
-    depends_on: [app]
-    ports: ["80:80", "443:443"]
-    command: caddy reverse-proxy --from ${DOMAIN} --to app:8080
-    volumes:
-      - caddy-data:/data
-
 volumes:
-  sql-data:
   keys:
   caddy-data:
+  sql-data:
